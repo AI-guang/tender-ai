@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>标书 AI 助手</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f4f0; color: #1a1a18; min-height: 100vh; }
+
+.header { background: #fff; border-bottom: 1px solid #e8e6df; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+.header h1 { font-size: 18px; font-weight: 600; color: #1a1a18; }
+.header p { font-size: 13px; color: #888; margin-left: auto; }
+.logo { width: 32px; height: 32px; background: #1a1a18; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; }
+
+.container { max-width: 860px; margin: 0 auto; padding: 2rem 1rem; }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 1.5rem; background: #fff; padding: 6px; border-radius: 12px; border: 1px solid #e8e6df; }
+.tab { flex: 1; padding: 10px 12px; border-radius: 8px; border: none; background: transparent; cursor: pointer; font-size: 14px; color: #666; transition: all 0.15s; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tab.active { background: #1a1a18; color: #fff; font-weight: 500; }
+.tab:hover:not(.active) { background: #f5f4f0; color: #1a1a18; }
+
+.card { background: #fff; border-radius: 12px; border: 1px solid #e8e6df; padding: 1.5rem; }
+.panel { display: none; }
+.panel.active { display: block; }
+
+.label { font-size: 13px; font-weight: 500; color: #555; margin-bottom: 6px; display: block; }
+textarea, input, select { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #e0ded7; background: #faf9f7; color: #1a1a18; font-size: 14px; font-family: inherit; line-height: 1.6; transition: border 0.15s; }
+textarea { resize: vertical; min-height: 140px; }
+textarea:focus, input:focus, select:focus { outline: none; border-color: #1a1a18; background: #fff; }
+.field { margin-bottom: 1rem; }
+.row { display: flex; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
+.row .field { flex: 1; min-width: 160px; margin-bottom: 0; }
+
+.btn { padding: 10px 20px; border-radius: 8px; border: 1px solid #e0ded7; background: #fff; color: #1a1a18; cursor: pointer; font-size: 14px; font-weight: 500; font-family: inherit; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: #f5f4f0; }
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: #1a1a18; color: #fff; border-color: transparent; }
+.btn-primary:hover { background: #333; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+
+.result-box { margin-top: 1.25rem; padding: 16px; border-radius: 10px; border: 1px solid #e8e6df; background: #faf9f7; font-size: 14px; line-height: 1.8; color: #1a1a18; white-space: pre-wrap; display: none; min-height: 60px; }
+.result-box.show { display: block; }
+
+.loading { color: #888; display: flex; align-items: center; gap: 8px; }
+.spinner { width: 16px; height: 16px; border: 2px solid #ddd; border-top-color: #1a1a18; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.api-banner { background: #fff8e6; border: 1px solid #f5d87a; border-radius: 10px; padding: 12px 16px; font-size: 13px; color: #7a5c00; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; }
+.api-input-row { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+.api-input-row input { flex: 1; }
+.api-input-row button { flex-shrink: 0; }
+.key-status { font-size: 12px; padding: 4px 10px; border-radius: 20px; font-weight: 500; }
+.key-ok { background: #e6f3e6; color: #2a6e2a; }
+.key-no { background: #ffeaea; color: #8a2020; }
+
+.tip { font-size: 12px; color: #aaa; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">📄</div>
+  <h1>标书 AI 助手</h1>
+  <p>Powered by Claude</p>
+</div>
+
+<div class="container">
+
+  <div class="api-banner">
+    ⚠️ 本工具需要 Anthropic API Key 才能使用 AI 功能。请在下方输入你的 Key（仅存在本地浏览器中，不会上传）。
+  </div>
+
+  <div class="api-input-row">
+    <input type="password" id="api-key" placeholder="输入 Anthropic API Key（sk-ant-...）" />
+    <button class="btn btn-primary" onclick="saveKey()">保存</button>
+    <span class="key-status key-no" id="key-status">未设置</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('parse', this)">📋 标书解析</button>
+    <button class="tab" onclick="switchTab('draft', this)">✍️ 起草文件</button>
+    <button class="tab" onclick="switchTab('check', this)">✅ 校验审查</button>
+  </div>
+
+  <!-- 解析 -->
+  <div id="panel-parse" class="panel active">
+    <div class="card">
+      <div class="field">
+        <label class="label">招标文件原文</label>
+        <textarea id="parse-input" placeholder="粘贴招标公告、招标文件正文……AI 将自动提取项目名称、预算、资质要求、评标方法等关键信息。"></textarea>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="runParse()">✨ 开始解析</button>
+      </div>
+      <div id="parse-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- 起草 -->
+  <div id="panel-draft" class="panel">
+    <div class="card">
+      <div class="row">
+        <div class="field">
+          <label class="label">项目名称</label>
+          <input type="text" id="proj-name" placeholder="如：XX市政道路改造工程" />
+        </div>
+        <div class="field">
+          <label class="label">文件类型</label>
+          <select id="doc-type">
+            <option>招标公告</option>
+            <option>投标须知</option>
+            <option>技术规格书</option>
+            <option>合同条款</option>
+            <option>完整招标文件</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="label">项目背景与需求</label>
+        <textarea id="draft-input" placeholder="描述项目背景、预算范围、工期要求、特殊技术需求……" style="min-height:100px;"></textarea>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="runOutline()">📑 生成大纲</button>
+        <button class="btn" onclick="runFill()">📄 生成完整文件</button>
+      </div>
+      <div id="draft-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- 校验 -->
+  <div id="panel-check" class="panel">
+    <div class="card">
+      <div class="field">
+        <label class="label">需要校验的文件内容</label>
+        <textarea id="check-input" placeholder="粘贴招标文件或投标文件内容，AI 将检查错别字、格式规范、法规合规性、逻辑一致性等问题。"></textarea>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="runCheck('full')">🔍 全面校验</button>
+        <button class="btn" onclick="runCheck('typo')">📝 仅查错别字</button>
+        <button class="btn" onclick="runCheck('format')">📐 仅查格式</button>
+      </div>
+      <div id="check-result" class="result-box"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function saveKey() {
+  const key = document.getElementById('api-key').value.trim();
+  if (!key.startsWith('sk-')) return alert('请输入正确的 API Key（以 sk- 开头）');
+  localStorage.setItem('anthropic_key', key);
+  document.getElementById('key-status').textContent = '已设置 ✓';
+  document.getElementById('key-status').className = 'key-status key-ok';
+}
+
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('anthropic_key');
+  if (saved) {
+    document.getElementById('api-key').value = saved;
+    document.getElementById('key-status').textContent = '已设置 ✓';
+    document.getElementById('key-status').className = 'key-status key-ok';
+  }
+});
+
+function getKey() {
+  return localStorage.getItem('anthropic_key') || document.getElementById('api-key').value.trim();
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+function showLoading(id) {
+  const el = document.getElementById(id);
+  el.className = 'result-box show';
+  el.innerHTML = '<div class="loading"><div class="spinner"></div> AI 正在处理，请稍候……</div>';
+}
+
+function showResult(id, text) {
+  const el = document.getElementById(id);
+  el.className = 'result-box show';
+  el.textContent = text;
+}
+
+async function callAI(prompt) {
+  const key = getKey();
+  if (!key) { alert('请先输入并保存 API Key'); throw new Error('no key'); }
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 2000,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error?.message || '请求失败');
+  }
+  const data = await res.json();
+  return data.content?.map(b => b.text || '').join('') || '（无返回）';
+}
+
+async function runParse() {
+  const text = document.getElementById('parse-input').value.trim();
+  if (!text) return alert('请先粘贴招标文件内容');
+  showLoading('parse-result');
+  try {
+    const result = await callAI(`你是专业的招标文件分析师。请解析以下招标文件，提取并整理关键信息：
+1. 项目名称
+2. 采购单位
+3. 预算金额
+4. 工期/交货期
+5. 资质要求
+6. 投标截止时间
+7. 技术要求摘要
+8. 评标方法
+9. 注意事项/风险点
+
+请用清晰的中文输出，每项单独一行。
+
+招标文件内容：
+${text.slice(0, 3000)}`);
+    showResult('parse-result', result);
+  } catch(e) { showResult('parse-result', '出错了：' + e.message); }
+}
+
+async function runOutline() {
+  const name = document.getElementById('proj-name').value.trim();
+  const type = document.getElementById('doc-type').value;
+  const bg = document.getElementById('draft-input').value.trim();
+  if (!name) return alert('请填写项目名称');
+  showLoading('draft-result');
+  try {
+    const result = await callAI(`你是资深招标文件撰写专家。请为以下项目生成"${type}"的详细大纲，包含所有必要章节和子项，符合中国政府采购规范。
+
+项目名称：${name}
+文件类型：${type}
+项目背景：${bg || '（未提供）'}
+
+请输出结构清晰的大纲，使用一级（一、二、三）和二级（（一）（二））编号格式。`);
+    showResult('draft-result', result);
+  } catch(e) { showResult('draft-result', '出错了：' + e.message); }
+}
+
+async function runFill() {
+  const name = document.getElementById('proj-name').value.trim();
+  const type = document.getElementById('doc-type').value;
+  const bg = document.getElementById('draft-input').value.trim();
+  if (!name) return alert('请填写项目名称');
+  showLoading('draft-result');
+  try {
+    const result = await callAI(`你是资深招标文件撰写专家。请为以下项目撰写完整的"${type}"，语言正式规范，符合中国政府采购法规要求。
+
+项目名称：${name}
+文件类型：${type}
+项目背景：${bg || '（请根据项目名称合理推断）'}
+
+要求：内容完整、格式规范、语言严谨，关键条款具体可操作。`);
+    showResult('draft-result', result);
+  } catch(e) { showResult('draft-result', '出错了：' + e.message); }
+}
+
+async function runCheck(mode) {
+  const text = document.getElementById('check-input').value.trim();
+  if (!text) return alert('请先粘贴需要校验的文件');
+  showLoading('check-result');
+  const prompts = {
+    typo: `请仔细检查以下文件中的错别字、词语错误、标点符号错误，逐条列出所有问题，格式：原文 → 应改为 → 说明\n\n${text.slice(0,3000)}`,
+    format: `请检查以下招标文件的格式规范性，包括章节结构、编号格式、必备条款是否齐全、是否符合政府采购规范，分类列出问题。\n\n${text.slice(0,3000)}`,
+    full: `你是专业招标文件审核专家，请对以下文件进行全面校验，包括：
+1. 错别字和语言错误
+2. 格式规范性
+3. 法规合规性（政府采购法）
+4. 逻辑一致性
+5. 风险提示
+
+请分类输出，标注严重程度（严重/一般/建议）。\n\n文件内容：\n${text.slice(0,3000)}`
+  };
+  try {
+    const result = await callAI(prompts[mode]);
+    showResult('check-result', result);
+  } catch(e) { showResult('check-result', '出错了：' + e.message); }
+}
+</script>
+</body>
+</html>
